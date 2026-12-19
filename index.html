@@ -1,11 +1,30 @@
+
 <!DOCTYPE html>
 <html>
-<body style="font-size:24px">
-  <script>
-    document.body.innerText = "Bridge type: " + typeof window.nezhaJSBridge;
-  </script>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+</head>
+<body>
+<h3>Nezha WebView Diagnostics</h3>
+<pre id="result"></pre>
+
+<script>
+const result = {
+  bridgeType: typeof window.nezhaJSBridge,
+  nezhaSdkType: typeof window.Nezha,
+  nezhaInitType: typeof window.initNezha,
+  hasBaseInfo: typeof window.nezha_base_info !== "undefined",
+  isNezhaUserAgent: navigator.userAgent
+    .toLowerCase().includes("nezha"),
+  javascriptEnabled: true
+};
+
+document.getElementById("result").textContent =
+  JSON.stringify(result, null, 2);
+</script>
 </body>
 </html>
+
 
 <!-- <!DOCTYPE html>
 <html lang="en">
