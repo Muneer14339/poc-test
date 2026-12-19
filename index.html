@@ -1,27 +1,82 @@
-
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
 <head>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Nezha Bridge Isolation Probe</title>
+  <style>
+    :root { font-family: system-ui, -apple-system, sans-serif; }
+    body { max-width: 740px; margin: 0 auto; padding: 20px; line-height: 1.5; }
+    h1 { font-size: 1.25rem; }
+    .sub { opacity: .8; font-size: .95rem; }
+    .row { border: 1px solid #8886; padding: 10px; margin: 9px 0; border-radius: 8px; }
+    .row b { display: block; font-size: .85rem; opacity: .8; margin-bottom: 2px; }
+    .yes { color: #167746; font-weight: 750; }
+    .no { color: #ba3b33; font-weight: 750; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 12px; border: 1px solid #8886; border-radius: 8px; font-size: .85rem; }
+    button { padding: 11px 15px; margin: 8px 8px 8px 0; }
+    .note { font-size: .85rem; opacity: .75; }
+  </style>
 </head>
 <body>
-<h3>Nezha WebView Diagnostics</h3>
-<pre id="result"></pre>
-
-<script>
-const result = {
-  bridgeType: typeof window.nezhaJSBridge,
-  nezhaSdkType: typeof window.Nezha,
-  nezhaInitType: typeof window.initNezha,
-  hasBaseInfo: typeof window.nezha_base_info !== "undefined",
-  isNezhaUserAgent: navigator.userAgent
-    .toLowerCase().includes("nezha"),
-  javascriptEnabled: true
-};
-
-document.getElementById("result").textContent =
-  JSON.stringify(result, null, 2);
-</script>
+  <h1>Nezha native-bridge isolation probe</h1>
+  <p class="sub">Read-only diagnostic. No native bridge calls, API requests, cookies, localStorage reads, or network exfiltration.</p>
+  <div id="results" aria-live="polite">Checking…</div>
+  <button id="again" type="button">Run check again</button>
+  <button id="copy" type="button">Copy result</button>
+  <div class="note">Automatic checks at page load, +0.5s, +2s, +5s to catch delayed bridge injection. Test in a normal browser and after opening the same URL inside Airbnb. Do not confuse the Nezha JS SDK with native bridge access.</div>
+  <h2>Last diagnostic snapshot</h2>
+  <pre id="json">Pending…</pre>
+  <script>
+    'use strict';
+    let last = null;
+    const safeType = (fn) => { try { return fn(); } catch (_) { return 'access-error'; } };
+    function snapshot() {
+      const bridgeType = safeType(() => typeof window.nezhaJSBridge);
+      const postMessageType = safeType(() => typeof window.nezhaJSBridge?.postMessage);
+      const result = {
+        checkedAt: new Date().toISOString(),
+        hostname: location.hostname || '(no hostname)',
+        protocol: location.protocol,
+        insideFrame: window !== window.top,
+        userAgentMentionsNezha: /nezha/i.test(navigator.userAgent),
+        bridgeType,
+        bridgePostMessageType: postMessageType,
+        nativeBridgeCallable: postMessageType === 'function',
+        nezhaSdkType: safeType(() => typeof window.Nezha),
+        initNezhaType: safeType(() => typeof window.initNezha),
+        baseInfoPresent: safeType(() => !!window.nezha_base_info),
+        iosBridgeType: safeType(() => typeof window.webkit?.messageHandlers?.nezhaJSBridge)
+      };
+      last = result;
+      const rows = [
+        ['Page host', result.hostname],
+        ['Native bridge object', result.bridgeType],
+        ['Native bridge postMessage', result.bridgePostMessageType],
+        ['Callable native bridge?', result.nativeBridgeCallable ? 'YES — needs independent validation' : 'NO'],
+        ['Nezha SDK global', result.nezhaSdkType],
+        ['Nezha init global', result.initNezhaType],
+        ['Nezha User-Agent', String(result.userAgentMentionsNezha)],
+        ['Native base info present', String(result.baseInfoPresent)],
+        ['Inside iframe', String(result.insideFrame)]
+      ];
+      document.getElementById('results').innerHTML = rows.map(([name, value]) =>
+        '<div class="row"><b>' + escapeHtml(name) + '</b><span class="' +
+        (name === 'Callable native bridge?' ? (result.nativeBridgeCallable ? 'yes' : 'no') : '') +
+        '">' + escapeHtml(String(value)) + '</span></div>').join('');
+      document.getElementById('json').textContent = JSON.stringify(result, null, 2);
+    }
+    function escapeHtml(s) { return s.replace(/[&<>"']/g, x => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x])); }
+    document.getElementById('again').addEventListener('click', snapshot);
+    document.getElementById('copy').addEventListener('click', async () => {
+      if (!last) return;
+      try { await navigator.clipboard.writeText(JSON.stringify(last, null, 2)); }
+      catch (_) { alert('Clipboard unavailable; use a screenshot of the result.'); }
+    });
+    snapshot();
+    [500, 2000, 5000].forEach(t => setTimeout(snapshot, t));
+  </script>
 </body>
 </html>
 
